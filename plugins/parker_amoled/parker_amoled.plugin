@@ -1,8 +1,8 @@
 __id__ = "parker_amoled"
 __name__ = "Parker AMOLED Black"
-__description__ = "True AMOLED black theme with configurable appearance settings"
+__description__ = "True AMOLED black theme with adjustable darkness strength"
 __author__ = "Parker"
-__version__ = "1.6"
+__version__ = "1.7"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
 __category__ = ["appearance"]
@@ -10,7 +10,7 @@ __category__ = ["appearance"]
 from base_plugin import BasePlugin, MethodHook
 from android_utils import log
 
-from ui.settings import Header, Divider, Switch
+from ui.settings import Header, Divider, Switch, Slider
 from org.telegram.ui.ActionBar import Theme
 from org.telegram.messenger import NotificationCenter
 from java.lang import Boolean
@@ -70,7 +70,8 @@ class ChatWallpaperHook(MethodHook):
     def after_hooked_method(self, param):
         try:
             if self.plugin.feature_enabled("chat_wallpaper"):
-                param.setResult(ColorDrawable(BLACK))
+                wallpaper_color = Theme.getColor(Theme.key_chat_wallpaper)
+                param.setResult(ColorDrawable(wallpaper_color))
         except Exception as e:
             log("[Parker AMOLED] Chat wallpaper hook error: " + str(e))
 
@@ -86,13 +87,9 @@ class MainDialogsBackgroundHook(MethodHook):
             if view is None:
                 return
 
-            if self.plugin.feature_enabled("main_background"):
-                view.setBackgroundColor(BLACK)
-            else:
-                view.setBackgroundColor(
-                    Theme.getColor(Theme.key_windowBackgroundWhite)
-                )
-
+            view.setBackgroundColor(
+                Theme.getColor(Theme.key_windowBackgroundWhite)
+            )
             self.plugin._dialogs_view = view
 
         except Exception as e:
@@ -141,7 +138,7 @@ class Plugin(BasePlugin):
                 log("[Parker AMOLED] Main dialogs background hook unavailable: " + str(e))
 
             self.apply_amoled()
-            log("[Parker AMOLED] Plugin v1.6 loaded successfully")
+            log("[Parker AMOLED] Plugin v1.7 loaded successfully")
 
         except Exception as e:
             log("[Parker AMOLED] Loading error: " + str(e))
@@ -152,10 +149,27 @@ class Plugin(BasePlugin):
             and self.get_setting(key, True)
         )
 
+    def _darken_color(self, color, strength):
+        # 0% keeps the original theme colour; 100% makes it pure black.
+        strength = max(0.0, min(100.0, float(strength)))
+        factor = (100.0 - strength) / 100.0
+
+        color = int(color)
+        alpha = (color >> 24) & 255
+        red = (color >> 16) & 255
+        green = (color >> 8) & 255
+        blue = color & 255
+
+        red = int(red * factor)
+        green = int(green * factor)
+        blue = int(blue * factor)
+
+        return (alpha << 24) | (red << 16) | (green << 8) | blue
+
     def _on_setting_changed(self, value):
         try:
-            # Rebuild Telegram's original palette first. ThemeRefreshHook then
-            # reapplies only the enabled AMOLED groups.
+            # Rebuild the original theme palette, then reapply the selected
+            # darkness strength and enabled appearance groups.
             Theme.refreshThemeColors(False, False)
         except Exception as e:
             log("[Parker AMOLED] Theme refresh fallback: " + str(e))
@@ -163,12 +177,9 @@ class Plugin(BasePlugin):
 
         try:
             if self._dialogs_view is not None:
-                if self.feature_enabled("main_background"):
-                    self._dialogs_view.setBackgroundColor(BLACK)
-                else:
-                    self._dialogs_view.setBackgroundColor(
-                        Theme.getColor(Theme.key_windowBackgroundWhite)
-                    )
+                self._dialogs_view.setBackgroundColor(
+                    Theme.getColor(Theme.key_windowBackgroundWhite)
+                )
         except Exception as e:
             log("[Parker AMOLED] Dialog background update error: " + str(e))
 
@@ -183,33 +194,43 @@ class Plugin(BasePlugin):
                 icon="msg_settings",
                 on_change=self._on_setting_changed,
             ),
+            Slider(
+                key="dark_strength",
+                text="Darkness strength",
+                default=100,
+                min=0,
+                max=100,
+                step=5,
+                subtext="0% = original theme colours; 100% = pure AMOLED black",
+                on_change=self._on_setting_changed,
+            ),
             Divider(text="Appearance"),
             Switch(
                 key="main_background",
                 text="Main Chats background",
                 default=True,
-                subtext="Make the main chat list and menus pure black",
+                subtext="Darken the main chat list and menus",
                 on_change=self._on_setting_changed,
             ),
             Switch(
                 key="chat_wallpaper",
                 text="Chat wallpaper",
                 default=True,
-                subtext="Use a pure black conversation background",
+                subtext="Darken conversation backgrounds",
                 on_change=self._on_setting_changed,
             ),
             Switch(
                 key="message_bubbles",
                 text="Message bubbles",
                 default=True,
-                subtext="Apply black to incoming and outgoing bubble fills",
+                subtext="Darken incoming and outgoing bubble fills",
                 on_change=self._on_setting_changed,
             ),
             Switch(
                 key="chat_panels",
                 text="Chat input and emoji panels",
                 default=True,
-                subtext="Make the message composer and emoji panel black",
+                subtext="Darken the message composer and emoji panel",
                 on_change=self._on_setting_changed,
             ),
         ]
@@ -225,6 +246,7 @@ class Plugin(BasePlugin):
                 log("[Parker AMOLED] Master switch is off")
                 return
 
+            strength = self.get_setting("dark_strength", 100)
             color_groups = []
 
             if self.get_setting("main_background", True):
@@ -243,7 +265,9 @@ class Plugin(BasePlugin):
             for name in color_groups:
                 try:
                     key = getattr(Theme, name)
-                    Theme.setColor(key, BLACK, False)
+                    original_color = Theme.getColor(key)
+                    adjusted_color = self._darken_color(original_color, strength)
+                    Theme.setColor(key, adjusted_color, False)
                     applied += 1
                 except Exception as e:
                     log("[Parker AMOLED] Could not apply " + name + ": " + str(e))
@@ -255,7 +279,13 @@ class Plugin(BasePlugin):
                 True
             )
 
-            log("[Parker AMOLED] Applied " + str(applied) + " colours")
+            log(
+                "[Parker AMOLED] Applied "
+                + str(applied)
+                + " colours at "
+                + str(strength)
+                + "% darkness"
+            )
 
         except Exception as e:
             log("[Parker AMOLED] Apply error: " + str(e))
