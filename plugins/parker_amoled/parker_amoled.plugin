@@ -3,7 +3,7 @@ __name__ = "Parker AMOLED Black"
 __description__ = "True AMOLED black theme with selectable darkness strength"
 __author__ = "Parker"
 __version__ = "1.9"
-__app_version__ = ">=12.5.1"
+__app_version__ = ">=13.2.2"
 __sdk_version__ = ">=1.4.4.3"
 __category__ = ["appearance"]
 
