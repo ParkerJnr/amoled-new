@@ -8,17 +8,17 @@
     {
       "id": "parker_amoled",
       "name": "Parker AMOLED Black",
-      "description": "True AMOLED black theme with configurable appearance settings",
+      "description": "True AMOLED black theme with adjustable darkness strength",
       "author": "Parker",
-      "version": "1.6",
+      "version": "1.7",
       "app_version": ">=12.5.1",
       "sdk_version": ">=1.4.4.3",
       "category": [
         "appearance"
       ],
       "file": "plugins/parker_amoled/parker_amoled.plugin",
-      "sha256": "8cf06ac23a8ab7e44815f3988d136ffa3e91b804e3e2ec111110bc8e9fd44df5",
-      "size": 8408,
+      "sha256": "790bc1b2e3ea812f7241356670b6874a92712e0ea95cffdc3e82269866c671c8",
+      "size": 9407,
       "updated_at": "2026-12-04T08:50:00Z"
     }
   ]
