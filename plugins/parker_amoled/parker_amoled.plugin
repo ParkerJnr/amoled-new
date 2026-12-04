@@ -2,7 +2,7 @@ __id__ = "parker_amoled"
 __name__ = "Parker AMOLED Black"
 __description__ = "True AMOLED black theme for ExteraGram"
 __author__ = "Parker"
-__version__ = "1.1"
+__version__ = "1.2"
 __min_version__ = "12.0.0"
 __category__ = ["appearance"]
 
@@ -35,6 +35,17 @@ AMOLED_COLORS = [
     "key_chat_wallpaper_gradient_to1",
     "key_chat_wallpaper_gradient_to2",
     "key_chat_wallpaper_gradient_to3",
+
+    # Incoming and outgoing message bubble fills.
+    "key_chat_inBubble",
+    "key_chat_inBubbleSelected",
+    "key_chat_outBubble",
+    "key_chat_outBubbleSelected",
+
+    # Disable outgoing bubble gradients so they remain pure black.
+    "key_chat_outBubbleGradient1",
+    "key_chat_outBubbleGradient2",
+    "key_chat_outBubbleGradient3",
 ]
 
 
