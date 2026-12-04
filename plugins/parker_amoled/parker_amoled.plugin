@@ -1,8 +1,8 @@
 __id__ = "parker_amoled"
 __name__ = "Parker AMOLED Black"
-__description__ = "True AMOLED black theme with adjustable darkness strength"
+__description__ = "True AMOLED black theme with selectable darkness strength"
 __author__ = "Parker"
-__version__ = "1.7"
+__version__ = "1.8"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
 __category__ = ["appearance"]
@@ -10,7 +10,7 @@ __category__ = ["appearance"]
 from base_plugin import BasePlugin, MethodHook
 from android_utils import log
 
-from ui.settings import Header, Divider, Switch, Slider
+from ui.settings import Header, Divider, Switch, Selector
 from org.telegram.ui.ActionBar import Theme
 from org.telegram.messenger import NotificationCenter
 from java.lang import Boolean
@@ -20,6 +20,8 @@ from hook_utils import get_method
 
 
 BLACK = -16777216
+
+DARK_STRENGTH_LEVELS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 
 MAIN_BACKGROUND_COLORS = [
     "key_dialogBackground",
@@ -194,14 +196,23 @@ class Plugin(BasePlugin):
                 icon="msg_settings",
                 on_change=self._on_setting_changed,
             ),
-            Slider(
+            Selector(
                 key="dark_strength",
                 text="Darkness strength",
-                default=100,
-                min=0,
-                max=100,
-                step=5,
-                subtext="0% = original theme colours; 100% = pure AMOLED black",
+                default=10,
+                items=[
+                    "0% — Original colours",
+                    "10% — Very subtle",
+                    "20%",
+                    "30%",
+                    "40%",
+                    "50% — Medium",
+                    "60%",
+                    "70%",
+                    "80%",
+                    "90%",
+                    "100% — Pure AMOLED black",
+                ],
                 on_change=self._on_setting_changed,
             ),
             Divider(text="Appearance"),
@@ -246,7 +257,13 @@ class Plugin(BasePlugin):
                 log("[Parker AMOLED] Master switch is off")
                 return
 
-            strength = self.get_setting("dark_strength", 100)
+            strength_index = self.get_setting("dark_strength", 10)
+            try:
+                strength_index = int(strength_index)
+            except Exception:
+                strength_index = 10
+            strength_index = max(0, min(len(DARK_STRENGTH_LEVELS) - 1, strength_index))
+            strength = DARK_STRENGTH_LEVELS[strength_index]
             color_groups = []
 
             if self.get_setting("main_background", True):
