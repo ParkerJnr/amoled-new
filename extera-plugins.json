@@ -10,14 +10,14 @@
       "name": "Parker AMOLED Black",
       "description": "True AMOLED black theme for ExteraGram",
       "author": "Parker",
-      "version": "1.2",
+      "version": "1.3",
       "category": [
         "appearance"
       ],
       "file": "plugins/parker_amoled/parker_amoled.plugin",
-      "sha256": "33bce1e9c6959e6f7fdd2063b1615bf279b68c18b675d40b1c7535120d3bc50c",
-      "size": 4040,
-      "updated_at": "2026-12-04T04:40:00.000Z"
+      "sha256": "ba036bb7b5faf2f8a66ac815a7e2cbb363ad82b256d0b2f87fb4b6d8b869b420",
+      "size": 5194,
+      "updated_at": "2026-12-04T00:00:00.000Z"
     }
   ]
 }
