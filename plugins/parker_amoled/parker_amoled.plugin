@@ -27,6 +27,12 @@ AMOLED_COLORS = [
     "key_chats_menuBackground",
     "key_chat_messagePanelBackground",
     "key_chat_emojiPanelBackground",
+
+    # Conversation wallpaper and its gradient layers.
+    "key_chat_wallpaper",
+    "key_chat_wallpaper_gradient_to1",
+    "key_chat_wallpaper_gradient_to2",
+    "key_chat_wallpaper_gradient_to3",
 ]
 
 
