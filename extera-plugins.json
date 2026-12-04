@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "Parker AMOLED Plugins",
+  "description": "AMOLED appearance plugins for ExteraGram.",
+  "author": "Parker",
+  "homepage": "https://github.com/ParkerJnr/amoled-new",
+  "plugins": [
+    {
+      "id": "parker_amoled",
+      "name": "Parker AMOLED Black",
+      "description": "True AMOLED black theme for ExteraGram",
+      "author": "Parker",
+      "version": "1.0",
+      "category": [
+        "appearance"
+      ],
+      "file": "plugins/parker_amoled/parker_amoled.plugin",
+      "sha256": "f8b6fbff55bf8ec8dfd90195fd09fe49fa05a7d1e1538eb63063f2500eacc63f",
+      "size": 2527,
+      "updated_at": "2026-12-04T00:00:00Z"
+    }
+  ]
+}
