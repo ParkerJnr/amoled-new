@@ -1,8 +1,8 @@
 __id__ = "parker_amoled"
 __name__ = "Parker AMOLED Black"
-__description__ = "True AMOLED black theme for ExteraGram"
+__description__ = "True AMOLED black theme with configurable appearance settings"
 __author__ = "Parker"
-__version__ = "1.5"
+__version__ = "1.6"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
 __category__ = ["appearance"]
@@ -10,6 +10,7 @@ __category__ = ["appearance"]
 from base_plugin import BasePlugin, MethodHook
 from android_utils import log
 
+from ui.settings import Header, Divider, Switch
 from org.telegram.ui.ActionBar import Theme
 from org.telegram.messenger import NotificationCenter
 from java.lang import Boolean
@@ -18,33 +19,34 @@ from android.graphics.drawable import ColorDrawable
 from hook_utils import get_method
 
 
-# Opaque pure black.
 BLACK = -16777216
 
-# Background colours only.
-AMOLED_COLORS = [
+MAIN_BACKGROUND_COLORS = [
     "key_dialogBackground",
     "key_windowBackgroundWhite",
     "key_windowBackgroundGray",
     "key_actionBarDefault",
     "key_actionBarDefaultArchived",
     "key_chats_menuBackground",
+]
+
+CHAT_PANEL_COLORS = [
     "key_chat_messagePanelBackground",
     "key_chat_emojiPanelBackground",
+]
 
-    # Conversation wallpaper and its gradient layers.
+CHAT_WALLPAPER_COLORS = [
     "key_chat_wallpaper",
     "key_chat_wallpaper_gradient_to1",
     "key_chat_wallpaper_gradient_to2",
     "key_chat_wallpaper_gradient_to3",
+]
 
-    # Incoming and outgoing message bubble fills.
+MESSAGE_BUBBLE_COLORS = [
     "key_chat_inBubble",
     "key_chat_inBubbleSelected",
     "key_chat_outBubble",
     "key_chat_outBubbleSelected",
-
-    # Disable outgoing bubble gradients so they remain pure black.
     "key_chat_outBubbleGradient1",
     "key_chat_outBubbleGradient2",
     "key_chat_outBubbleGradient3",
@@ -67,8 +69,8 @@ class ChatWallpaperHook(MethodHook):
 
     def after_hooked_method(self, param):
         try:
-            # Replace the chat-specific wallpaper drawable with solid black.
-            param.setResult(ColorDrawable(BLACK))
+            if self.plugin.feature_enabled("chat_wallpaper"):
+                param.setResult(ColorDrawable(BLACK))
         except Exception as e:
             log("[Parker AMOLED] Chat wallpaper hook error: " + str(e))
 
@@ -80,14 +82,18 @@ class MainDialogsBackgroundHook(MethodHook):
 
     def before_hooked_method(self, param):
         try:
-            # Set the actual dialogs root view background. Painting the Canvas
-            # before dispatchDraw is ineffective because child views draw over it.
             view = param.thisObject
+            if view is None:
+                return
 
-            if view is not None and self.plugin._dialogs_view != view:
+            if self.plugin.feature_enabled("main_background"):
                 view.setBackgroundColor(BLACK)
-                self.plugin._dialogs_view = view
-                log("[Parker AMOLED] Main dialogs root background set to pure black")
+            else:
+                view.setBackgroundColor(
+                    Theme.getColor(Theme.key_windowBackgroundWhite)
+                )
+
+            self.plugin._dialogs_view = view
 
         except Exception as e:
             log("[Parker AMOLED] Main dialogs background hook error: " + str(e))
@@ -100,27 +106,23 @@ class Plugin(BasePlugin):
         self._dialogs_view = None
 
         try:
-            # Watch for normal theme refreshes.
             method = Theme.getClass().getDeclaredMethod(
                 "refreshThemeColors",
                 Boolean.TYPE,
                 Boolean.TYPE
             )
-
             self.hook_method(method, ThemeRefreshHook(self))
 
-            # ChatActivity uses its own per-chat wallpaper delegate.
             wallpaper_method = get_method(
                 "org.telegram.ui.ChatActivity$ThemeDelegate",
                 "getWallpaperDrawable"
             )
-            if wallpaper_method is None:
-                raise Exception("ChatActivity.ThemeDelegate.getWallpaperDrawable not found")
+            if wallpaper_method is not None:
+                self.hook_method(wallpaper_method, ChatWallpaperHook(self))
+                log("[Parker AMOLED] Chat wallpaper hook installed")
+            else:
+                log("[Parker AMOLED] Chat wallpaper hook unavailable")
 
-            self.hook_method(wallpaper_method, ChatWallpaperHook(self))
-            log("[Parker AMOLED] Chat wallpaper hook installed")
-
-            # The main chat list uses a separate custom ContentView.
             try:
                 dialogs_method = get_method(
                     "org.telegram.ui.DialogsActivity$ContentView",
@@ -129,43 +131,123 @@ class Plugin(BasePlugin):
                 )
                 if dialogs_method is None:
                     raise Exception("DialogsActivity.ContentView.dispatchDraw not found")
-                self.hook_method(dialogs_method, MainDialogsBackgroundHook(self), priority=100)
+                self.hook_method(
+                    dialogs_method,
+                    MainDialogsBackgroundHook(self),
+                    priority=100
+                )
                 log("[Parker AMOLED] Main dialogs background hook installed")
             except Exception as e:
                 log("[Parker AMOLED] Main dialogs background hook unavailable: " + str(e))
 
-            # Apply our palette immediately.
             self.apply_amoled()
-
-            log("[Parker AMOLED] Plugin loaded successfully")
+            log("[Parker AMOLED] Plugin v1.6 loaded successfully")
 
         except Exception as e:
             log("[Parker AMOLED] Loading error: " + str(e))
 
-    def apply_amoled(self):
+    def feature_enabled(self, key):
+        return (
+            self.get_setting("amoled_enabled", True)
+            and self.get_setting(key, True)
+        )
 
+    def _on_setting_changed(self, value):
+        try:
+            # Rebuild Telegram's original palette first. ThemeRefreshHook then
+            # reapplies only the enabled AMOLED groups.
+            Theme.refreshThemeColors(False, False)
+        except Exception as e:
+            log("[Parker AMOLED] Theme refresh fallback: " + str(e))
+            self.apply_amoled()
+
+        try:
+            if self._dialogs_view is not None:
+                if self.feature_enabled("main_background"):
+                    self._dialogs_view.setBackgroundColor(BLACK)
+                else:
+                    self._dialogs_view.setBackgroundColor(
+                        Theme.getColor(Theme.key_windowBackgroundWhite)
+                    )
+        except Exception as e:
+            log("[Parker AMOLED] Dialog background update error: " + str(e))
+
+    def create_settings(self):
+        return [
+            Header(text="Parker AMOLED"),
+            Switch(
+                key="amoled_enabled",
+                text="Enable AMOLED theme",
+                default=True,
+                subtext="Master switch for all plugin effects",
+                icon="msg_settings",
+                on_change=self._on_setting_changed,
+            ),
+            Divider(text="Appearance"),
+            Switch(
+                key="main_background",
+                text="Main Chats background",
+                default=True,
+                subtext="Make the main chat list and menus pure black",
+                on_change=self._on_setting_changed,
+            ),
+            Switch(
+                key="chat_wallpaper",
+                text="Chat wallpaper",
+                default=True,
+                subtext="Use a pure black conversation background",
+                on_change=self._on_setting_changed,
+            ),
+            Switch(
+                key="message_bubbles",
+                text="Message bubbles",
+                default=True,
+                subtext="Apply black to incoming and outgoing bubble fills",
+                on_change=self._on_setting_changed,
+            ),
+            Switch(
+                key="chat_panels",
+                text="Chat input and emoji panels",
+                default=True,
+                subtext="Make the message composer and emoji panel black",
+                on_change=self._on_setting_changed,
+            ),
+        ]
+
+    def apply_amoled(self):
         if self._applying:
             return
 
         self._applying = True
 
         try:
+            if not self.get_setting("amoled_enabled", True):
+                log("[Parker AMOLED] Master switch is off")
+                return
+
+            color_groups = []
+
+            if self.get_setting("main_background", True):
+                color_groups.extend(MAIN_BACKGROUND_COLORS)
+
+            if self.get_setting("chat_wallpaper", True):
+                color_groups.extend(CHAT_WALLPAPER_COLORS)
+
+            if self.get_setting("message_bubbles", True):
+                color_groups.extend(MESSAGE_BUBBLE_COLORS)
+
+            if self.get_setting("chat_panels", True):
+                color_groups.extend(CHAT_PANEL_COLORS)
+
             applied = 0
-
-            for name in AMOLED_COLORS:
-
+            for name in color_groups:
                 try:
                     key = getattr(Theme, name)
-
                     Theme.setColor(key, BLACK, False)
-
                     applied += 1
-
                 except Exception as e:
-                    log("[Parker AMOLED] Could not apply "
-                        + name + ": " + str(e))
+                    log("[Parker AMOLED] Could not apply " + name + ": " + str(e))
 
-            # Tell the interface to refresh.
             NotificationCenter.getGlobalInstance().postNotificationName(
                 NotificationCenter.didSetNewTheme,
                 False,
