@@ -2,7 +2,7 @@ __id__ = "parker_amoled"
 __name__ = "Parker AMOLED Black"
 __description__ = "True AMOLED black theme for ExteraGram"
 __author__ = "Parker"
-__version__ = "1.4"
+__version__ = "1.5"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
 __category__ = ["appearance"]
@@ -75,11 +75,20 @@ class ChatWallpaperHook(MethodHook):
 
 class MainDialogsBackgroundHook(MethodHook):
 
+    def __init__(self, plugin):
+        self.plugin = plugin
+
     def before_hooked_method(self, param):
         try:
-            if param.args is not None and len(param.args) > 0:
-                # Paint the main dialogs screen background before its child views.
-                param.args[0].drawColor(BLACK)
+            # Set the actual dialogs root view background. Painting the Canvas
+            # before dispatchDraw is ineffective because child views draw over it.
+            view = param.thisObject
+
+            if view is not None and self.plugin._dialogs_view != view:
+                view.setBackgroundColor(BLACK)
+                self.plugin._dialogs_view = view
+                log("[Parker AMOLED] Main dialogs root background set to pure black")
+
         except Exception as e:
             log("[Parker AMOLED] Main dialogs background hook error: " + str(e))
 
@@ -88,6 +97,7 @@ class Plugin(BasePlugin):
 
     def on_plugin_load(self):
         self._applying = False
+        self._dialogs_view = None
 
         try:
             # Watch for normal theme refreshes.
@@ -119,7 +129,7 @@ class Plugin(BasePlugin):
                 )
                 if dialogs_method is None:
                     raise Exception("DialogsActivity.ContentView.dispatchDraw not found")
-                self.hook_method(dialogs_method, MainDialogsBackgroundHook(), priority=100)
+                self.hook_method(dialogs_method, MainDialogsBackgroundHook(self), priority=100)
                 log("[Parker AMOLED] Main dialogs background hook installed")
             except Exception as e:
                 log("[Parker AMOLED] Main dialogs background hook unavailable: " + str(e))
